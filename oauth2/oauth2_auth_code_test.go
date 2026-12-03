@@ -1132,6 +1132,45 @@ func TestAuthCodeWithDefaultStrategy(t *testing.T) {
 				t.Run("strategy=jwt", run("jwt"))
 			})
 
+			t.Run("case=hook value of a consent ext claim survives the code exchange", func(t *testing.T) {
+				hs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					var hookReq hydraoauth2.TokenHookRequest
+					require.NoError(t, json.NewDecoder(r.Body).Decode(&hookReq))
+					require.Equal(t, map[string]interface{}{"foo": "bar"}, hookReq.Session.Extra)
+
+					hookResp := hydraoauth2.TokenHookResponse{
+						Session: flow.AcceptOAuth2ConsentRequestSession{
+							AccessToken: map[string]interface{}{"foo": "from the hook"},
+						},
+					}
+
+					w.WriteHeader(http.StatusOK)
+					require.NoError(t, json.NewEncoder(w).Encode(&hookResp))
+				}))
+				defer hs.Close()
+
+				reg.Config().MustSet(ctx, config.KeyAccessTokenStrategy, "opaque")
+				reg.Config().MustSet(ctx, config.KeyTokenHook, &config.HookConfig{URL: hs.URL})
+				t.Cleanup(func() {
+					reg.Config().Delete(ctx, config.KeyTokenHook)
+				})
+
+				c, conf := newOAuth2Client(t, reg, testhelpers.NewCallbackURL(t, "callback", testhelpers.HTTPServerNotImplementedHandler))
+				testhelpers.NewLoginConsentUI(t, reg.Config(),
+					acceptLoginHandler(t, c, adminClient, reg, subject, nil),
+					acceptConsentHandler(t, c, adminClient, reg, subject, nil))
+
+				code, _ := getAuthorizeCode(t, conf, nil, oauth2.SetAuthURLParam("nonce", nonce))
+				require.NotEmpty(t, code)
+
+				token, err := conf.Exchange(context.Background(), code)
+				require.NoError(t, err)
+
+				i := testhelpers.IntrospectToken(t, token.AccessToken, adminTS)
+				require.True(t, i.Get("active").Bool(), "%s", i)
+				assert.Equal(t, "from the hook", i.Get("ext.foo").String(), "%s", i)
+			})
+
 			t.Run("case=fail token exchange if hook fails", func(t *testing.T) {
 				run := func(strategy string) func(t *testing.T) {
 					return func(t *testing.T) {

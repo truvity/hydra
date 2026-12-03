@@ -120,13 +120,20 @@ func (c *AuthorizeExplicitGrantHandler) PopulateTokenEndpointResponse(ctx contex
 
 	code := requester.GetRequestForm().Get("code")
 	signature := c.Strategy.AuthorizeCodeStrategy().AuthorizeCodeSignature(ctx, code)
-	authorizeRequest, err := c.Storage.AuthorizeCodeStorage().GetAuthorizeCodeSession(ctx, signature, requester.GetSession())
+	// The stored session is read into a copy: HandleTokenEndpointRequest has
+	// already hydrated the requester's session, and the access request hooks
+	// (the token hook) may have changed it since. Reading the stored session
+	// into it again would put back every extra claim the hook overwrote.
+	stored := requester.GetSession().Clone()
+	authorizeRequest, err := c.Storage.AuthorizeCodeStorage().GetAuthorizeCodeSession(ctx, signature, stored)
 	if err != nil {
 		return errorsx.WithStack(fosite.ErrServerError.WithWrap(err).WithDebug(err.Error()))
 	} else if err := c.Strategy.AuthorizeCodeStrategy().ValidateAuthorizeCode(ctx, requester, code); err != nil {
 		// This needs to happen after store retrieval for the session to be hydrated properly
 		return errorsx.WithStack(fosite.ErrInvalidRequest.WithWrap(err).WithDebug(err.Error()))
 	}
+
+	keepStoredExtraClaims(requester.GetSession(), stored)
 
 	for _, scope := range authorizeRequest.GetGrantedScopes() {
 		requester.GrantScope(scope)
@@ -187,4 +194,31 @@ func (c *AuthorizeExplicitGrantHandler) CanHandleTokenEndpointRequest(_ context.
 	// grant_type REQUIRED.
 	// Value MUST be set to "authorization_code"
 	return requester.GetGrantTypes().ExactOne("authorization_code")
+}
+
+// keepStoredExtraClaims copies the stored session's extra claims that the
+// requester's session no longer has (a token hook answers with the claims it
+// sets, and the code exchange has always kept the others), without touching
+// the ones the requester's session holds.
+func keepStoredExtraClaims(session, stored fosite.Session) {
+	target, ok := session.(fosite.ExtraClaimsSession)
+	if !ok {
+		return
+	}
+
+	source, ok := stored.(fosite.ExtraClaimsSession)
+	if !ok {
+		return
+	}
+
+	claims := target.GetExtraClaims()
+	if claims == nil {
+		return
+	}
+
+	for k, v := range source.GetExtraClaims() {
+		if _, set := claims[k]; !set {
+			claims[k] = v
+		}
+	}
 }
