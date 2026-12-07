@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -57,6 +58,19 @@ var supportedAsymmetricAlgorithms = map[string]bool{
 	"ES256": true, "ES384": true, "ES512": true,
 	"PS256": true, "PS384": true, "PS512": true,
 	"EdDSA": true,
+}
+
+// SupportedAlgorithms returns the signing algorithms accepted for the Client
+// Attestation JWT and its PoP, sorted, as the authorization server metadata
+// advertises them (client_attestation_signing_alg_values_supported and
+// client_attestation_pop_signing_alg_values_supported).
+func SupportedAlgorithms() []string {
+	algs := make([]string, 0, len(supportedAsymmetricAlgorithms))
+	for alg := range supportedAsymmetricAlgorithms {
+		algs = append(algs, alg)
+	}
+	sort.Strings(algs)
+	return algs
 }
 
 // WalletAttestationConfigProvider is a type alias for the fosite interface,
