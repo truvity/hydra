@@ -28,6 +28,7 @@ import (
 	"github.com/ory/hydra/v2/fosite"
 	"github.com/ory/hydra/v2/fosite/handler/dpop"
 	"github.com/ory/hydra/v2/fosite/handler/openid"
+	"github.com/ory/hydra/v2/fosite/handler/wallet_attestation"
 	"github.com/ory/hydra/v2/fosite/token/jwt"
 	"github.com/ory/hydra/v2/x"
 	"github.com/ory/hydra/v2/x/events"
@@ -461,6 +462,13 @@ type oidcConfiguration struct {
 	// DPoP signing algorithms (RFC 9449 §5)
 	DPoPSigningAlgValuesSupported []string `json:"dpop_signing_alg_values_supported,omitempty"`
 
+	// Client Attestation JWT signing algorithms (OAuth 2.0 Attestation-Based
+	// Client Authentication §10.1), present when attest_jwt_client_auth is.
+	ClientAttestationSigningAlgValuesSupported []string `json:"client_attestation_signing_alg_values_supported,omitempty"`
+
+	// Client Attestation PoP JWT signing algorithms (§10.1).
+	ClientAttestationPopSigningAlgValuesSupported []string `json:"client_attestation_pop_signing_alg_values_supported,omitempty"`
+
 	// RFC 9207 iss parameter support
 	AuthorizationResponseIssParameterSupported bool `json:"authorization_response_iss_parameter_supported,omitempty"`
 }
@@ -551,6 +559,10 @@ func (h *Handler) discoverOidcConfiguration(w http.ResponseWriter, r *http.Reque
 	}
 	if h.c.GetDPoPEnabled(ctx) {
 		cfg.DPoPSigningAlgValuesSupported = h.c.GetDPoPSigningAlgValuesSupported(ctx)
+	}
+	if h.c.GetWalletAttestationEnabled(ctx) {
+		cfg.ClientAttestationSigningAlgValuesSupported = wallet_attestation.SupportedAlgorithms()
+		cfg.ClientAttestationPopSigningAlgValuesSupported = wallet_attestation.SupportedAlgorithms()
 	}
 	if h.c.GetAuthResponseIssParameterEnabled(ctx) {
 		cfg.AuthorizationResponseIssParameterSupported = true

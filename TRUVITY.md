@@ -173,8 +173,11 @@ re-apply our block on top.
 After a rebase, check the two things that silently break: the discovery document
 (`curl <public>/.well-known/openid-configuration | jq`) must still advertise
 `dpop_signing_alg_values_supported`, `authorization_details_types_supported`,
-`pre-authorized_grant_anonymous_access_supported` and the pre-authorized grant
-type; and `go test ./flow/...` must still round-trip the consent fields.
+`pre-authorized_grant_anonymous_access_supported`, the pre-authorized grant type
+and, with wallet attestation on,
+`client_attestation_signing_alg_values_supported` and
+`client_attestation_pop_signing_alg_values_supported`; and `go test ./flow/...`
+must still round-trip the consent fields.
 
 ## Rebasing onto a new upstream release
 
