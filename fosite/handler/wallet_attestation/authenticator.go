@@ -224,9 +224,14 @@ func (a *Authenticator) AuthenticateClient(ctx context.Context, r *http.Request,
 		intermediatePool.AddCert(c)
 	}
 
+	// A WIA signer is not a TLS server: TS3 and HAIP put no extended key
+	// usage requirement on it, and Wallet Providers use their own EKUs (the
+	// EU reference Wallet Provider's leaf carries only 1.3.130.2.0.0.1.2).
+	// Without KeyUsages, Verify would demand serverAuth.
 	if _, err := leafCert.Verify(x509.VerifyOptions{
 		Roots:         rootPool,
 		Intermediates: intermediatePool,
+		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
 	}); err != nil {
 		return nil, errors.WithStack(
 			ErrInvalidWalletAttestation.
