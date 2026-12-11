@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -392,6 +393,40 @@ func TestProperty2_X509CertificateChainValidation(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, testClientID, c.GetID())
 		})
+	})
+
+	t.Run("case=leaf with a non-TLS extended key usage accepted", func(t *testing.T) {
+		t.Parallel()
+		caCert, caKey := generateTestCA(t)
+		leafKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		require.NoError(t, err)
+
+		// The EU reference Wallet Provider's WIA signer carries only this EKU.
+		leafTemplate := &x509.Certificate{
+			SerialNumber:       big.NewInt(3),
+			Subject:            pkix.Name{CommonName: "Wallet Provider Leaf"},
+			NotBefore:          time.Now().Add(-1 * time.Hour),
+			NotAfter:           time.Now().Add(24 * time.Hour),
+			KeyUsage:           x509.KeyUsageDigitalSignature,
+			UnknownExtKeyUsage: []asn1.ObjectIdentifier{{1, 3, 130, 2, 0, 0, 1, 2}},
+		}
+		leafDER, err := x509.CreateCertificate(rand.Reader, leafTemplate, caCert, &leafKey.PublicKey, caKey)
+		require.NoError(t, err)
+		leafCert, err := x509.ParseCertificate(leafDER)
+		require.NoError(t, err)
+
+		cnfKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		require.NoError(t, err)
+
+		client := &mockClient{id: testClientID, tokenEndpointAuthMethod: "attest_jwt_client_auth"}
+		auth, _ := newTestAuthenticator(t, caCert, map[string]fosite.Client{testClientID: client})
+
+		attestation := generateTestAttestationJWT(t, leafKey, leafCert, makeValidAttestationClaims(t, &cnfKey.PublicKey))
+		pop := generateTestPoPJWT(t, cnfKey, makeValidPoPClaims())
+
+		c, err := auth.AuthenticateClient(t.Context(), buildTestRequest(attestation, pop, nil), url.Values{})
+		require.NoError(t, err)
+		assert.Equal(t, testClientID, c.GetID())
 	})
 
 	t.Run("case=trust anchor in x5c chain rejected", func(t *testing.T) {
