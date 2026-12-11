@@ -561,8 +561,8 @@ func (h *Handler) discoverOidcConfiguration(w http.ResponseWriter, r *http.Reque
 		cfg.DPoPSigningAlgValuesSupported = h.c.GetDPoPSigningAlgValuesSupported(ctx)
 	}
 	if h.c.GetWalletAttestationEnabled(ctx) {
-		cfg.ClientAttestationSigningAlgValuesSupported = wallet_attestation.SupportedAlgorithms()
-		cfg.ClientAttestationPopSigningAlgValuesSupported = wallet_attestation.SupportedAlgorithms()
+		cfg.ClientAttestationSigningAlgValuesSupported = wallet_attestation.AdvertisedAlgorithms()
+		cfg.ClientAttestationPopSigningAlgValuesSupported = wallet_attestation.AdvertisedAlgorithms()
 	}
 	if h.c.GetAuthResponseIssParameterEnabled(ctx) {
 		cfg.AuthorizationResponseIssParameterSupported = true
