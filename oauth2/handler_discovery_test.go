@@ -195,8 +195,9 @@ func TestProperty6_DiscoveryMetadataReflectsConfigState(t *testing.T) {
 			assert.Contains(rt, authMethods, "attest_jwt_client_auth")
 			assert.True(rt, attestationAlgsPresent, "client_attestation_signing_alg_values_supported must be present with attest_jwt_client_auth")
 			assert.True(rt, popAlgsPresent, "client_attestation_pop_signing_alg_values_supported must be present with attest_jwt_client_auth")
-			assert.Contains(rt, attestationAlgs, "ES256")
-			assert.Contains(rt, popAlgs, "ES256")
+			// ES256 only: EU wallet-core rejects the metadata over an algorithm it does not know.
+			assert.Equal(rt, []string{"ES256"}, attestationAlgs)
+			assert.Equal(rt, []string{"ES256"}, popAlgs)
 		} else {
 			assert.NotContains(rt, authMethods, "attest_jwt_client_auth")
 			assert.False(rt, attestationAlgsPresent, "client_attestation_signing_alg_values_supported must be absent without wallet attestation")

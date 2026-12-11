@@ -73,6 +73,17 @@ func SupportedAlgorithms() []string {
 	return algs
 }
 
+// AdvertisedAlgorithms returns the signing algorithms the authorization server
+// metadata advertises for the Client Attestation JWT and its PoP
+// (client_attestation_signing_alg_values_supported and
+// client_attestation_pop_signing_alg_values_supported): ES256, the one HAIP 1.0
+// requires. The verifier still accepts every algorithm of SupportedAlgorithms,
+// but EU wallet-core maps each advertised name to its own algorithm type and
+// fails the whole flow on one it does not know (PS256).
+func AdvertisedAlgorithms() []string {
+	return []string{"ES256"}
+}
+
 // WalletAttestationConfigProvider is a type alias for the fosite interface,
 // allowing external packages to reference it without importing fosite directly.
 type WalletAttestationConfigProvider = fosite.WalletAttestationConfigProvider
